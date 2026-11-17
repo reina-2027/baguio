@@ -1696,14 +1696,7 @@ body[data-view="home"] .hd-sp { display: block; }
         <div><label>내용 (선택)</label><textarea id="ps-item-description" placeholder="세부 내용을 입력하세요"></textarea></div>
         <div>
           <label>분류 (체크 없으면 전체 모임)</label>
-          <div class="pill-group">
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="교사" /><span>교사</span></label>
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="복음팔찌" /><span>복음팔찌</span></label>
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="태권도" /><span>태권도</span></label>
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="워십" /><span>워십</span></label>
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="무언극" /><span>무언극</span></label>
-            <label class="role-check"><input type="checkbox" class="ps-cat-box" value="풍선아트" /><span>풍선아트</span></label>
-          </div>
+          <div class="pill-group" id="ps-cats"></div>
         </div>
         <div class="att-ed" data-kind="ps">
           <label>📎 첨부 (구글드라이브·유튜브 링크)</label>
@@ -2323,6 +2316,14 @@ function normalizeRemote(remote) {
     remote.personalChecklistData = cloneData(defaultPersonalChecklistData);
   }
   if (!remote.sharedChecks) remote.sharedChecks = {};
+  const _al = teamAliasOf(remote.settings), _ak = Object.keys(_al);
+  if (_ak.length) {
+    const sw = arr => { const o = []; (arr || []).forEach(r => { const v = Object.prototype.hasOwnProperty.call(_al, r) ? _al[r] : r; if (v && !o.includes(v)) o.push(v); }); return o; };
+    ['participants', 'teachers'].forEach(k => (remote[k] || []).forEach(p => { if (p && p.roles) p.roles = sw(p.roles); }));
+    if (remote.roleOptions) ['student', 'teacher'].forEach(k => { if (Array.isArray(remote.roleOptions[k])) remote.roleOptions[k] = sw(remote.roleOptions[k]); });
+    (remote.prepSchedule || []).forEach(day => (day.items || []).forEach(it => { if (it && it.categories) it.categories = sw(it.categories); }));
+    remote.teamLinks = (remote.teamLinks || []).map(l => { if (l && Object.prototype.hasOwnProperty.call(_al, l.team)) l.team = _al[l.team]; return l; }).filter(l => l && l.team);
+  }
   if (!remote.sharedChecklistData || !remote.sharedChecklistData.length) {
     remote.sharedChecklistData = cloneData(defaultSharedChecklistData);
   }
@@ -2800,7 +2801,14 @@ function renderDday() {
 
 // ===== 공통 도우미 =====
 // ===== 사역팀·준비모임 공통 =====
-const TEAMS = ['복음팔찌', '태권도', '워십', '무언극', '풍선아트'];
+const TEAM_PALETTE = [{c:'#D9822B',d:'#8A4E10'},{c:'#B0507A',d:'#7A2F52'},{c:'#A0783C',d:'#6B4C1C'},{c:'#CF5C5C',d:'#8F3030'},{c:'#3E9AA6',d:'#1F6068'},{c:'#5B8F6A',d:'#2F5A44'},{c:'#4A86B5',d:'#24506F'},{c:'#8A6BB5',d:'#553C80'}];
+const TEAM_DEFAULT_CFG = [
+  { n: '복음팔찌', i: '📿', c: '#3E9AA6', d: '#1F6068' }, { n: '태권도', i: '🥋', c: '#A0783C', d: '#6B4C1C' },
+  { n: '워십', i: '🎵', c: '#D9822B', d: '#8A4E10' }, { n: '핸드벨', i: '🔔', c: '#B0507A', d: '#7A2F52' },
+  { n: '풍선아트', i: '🎈', c: '#CF5C5C', d: '#8F3030' }
+];
+const TEAM_DEFAULT_ALIAS = { '무언극': '핸드벨' };   // 예전 이름 → 새 이름 (이미 저장된 담당·분류를 자동으로 이어 줌)
+const TEAMS = TEAM_DEFAULT_CFG.map(t => t.n);
 const TEAM_STYLE = {
   '전체 모임': { icon: '🏫', c: '#4E7D62', d: '#2F5A44' },
   '교사':     { icon: '🌳', c: '#7170A1', d: '#4A4977' },
@@ -2812,6 +2820,29 @@ const TEAM_STYLE = {
   '복음팔찌': { icon: '📿', c: '#3E9AA6', d: '#1F6068' }
 };
 const catStyle = c => TEAM_STYLE[c] || TEAM_STYLE['전체 모임'];
+TEAM_DEFAULT_CFG.forEach(t => { TEAM_STYLE[t.n] = { icon: t.i, c: t.c, d: t.d }; });
+function teamsCfgOf(st) { const t = st && st.teams; return (Array.isArray(t) && t.length) ? t : TEAM_DEFAULT_CFG; }
+function teamAliasOf(st) { const a = st && st.teamAlias; return (a && typeof a === 'object') ? a : TEAM_DEFAULT_ALIAS; }
+function rebuildTeams() {
+  const cfg = teamsCfgOf(settingsData);
+  TEAMS.length = 0;
+  cfg.forEach((t, k) => {
+    TEAMS.push(t.n);
+    const pal = TEAM_PALETTE[k % TEAM_PALETTE.length];
+    TEAM_STYLE[t.n] = { icon: t.i || '⭐', c: t.c || pal.c, d: t.d || pal.d };
+  });
+  renderCatBoxes();
+  if (typeof curTeam !== 'undefined' && !TEAMS.includes(curTeam)) curTeam = TEAMS[0];
+}
+function renderCatBoxes() {
+  const mk = (box, cls, list) => {
+    if (!box) return;
+    const on = new Set(Array.from(box.querySelectorAll('.' + cls + ':checked')).map(e => e.value));
+    box.innerHTML = list.map(c => `<label class="role-check"><input type="checkbox" class="${cls}" value="${escapeHtml(c)}"${on.has(c) ? ' checked' : ''} /><span>${escapeHtml(c)}</span></label>`).join('');
+  };
+  mk(document.getElementById('ps-cats'), 'ps-cat-box', ['교사', ...TEAMS]);
+  mk(document.getElementById('pp-cats'), 'pp-cat-box', ['교사', ...TEAMS]);
+}
 
 // 링크 주소 정리: http/https만 허용 (javascript: 등 차단)
 function safeUrl(u) {
@@ -3037,8 +3068,8 @@ function assignInfoHtml(type, id) {
 
 // ===== 담당(역할) 버튼 편집 =====
 const DEFAULT_ROLES = {
-  student: ['복음팔찌', '태권도', '워십', '무언극', '풍선아트'],
-  teacher: ['총괄', '보험', '회계', '앱관리', '복음팔찌', '태권도', '워십', '무언극', '풍선아트', '조식', '선물', '의료', '입국서류', '부모소통']
+  get student() { return [...TEAMS]; },
+  get teacher() { return ['총괄', '보험', '회계', '앱관리', ...TEAMS, '조식', '선물', '의료', '입국서류', '부모소통']; }
 };
 const ROLE_PEOPLE = { student: 'participants', teacher: 'teachers' };
 function getRoleOptions(kind) {
@@ -3073,7 +3104,7 @@ function renderRoleEditor(kind) {
   const list = getRoleOptions(kind);
   const who = kind === 'student' ? '학생' : '교사';
   ed.innerHTML = list.map((r, i) => TEAMS.includes(r)
-    ? `<div class="re-row"><div class="re-lock">🔒 ${escapeHtml(r)} <span style="font-size:0.74rem;">(사역팀 탭과 연결돼 고정)</span></div></div>`
+    ? `<div class="re-row"><div class="re-lock">🔒 ${escapeHtml(r)} <span style="font-size:0.74rem;">(관리 설정의 사역팀에서 바꿔요)</span></div></div>`
     : `<div class="re-row"><input value="${escapeHtml(r)}" onchange="renameRole('${kind}',${i},this.value)" /><button type="button" class="del" onclick="deleteRole('${kind}',${i})">삭제</button></div>`).join('')
     + `<div class="re-row"><input id="re-new-${kind}" placeholder="새 담당 이름" onkeydown="if(event.key==='Enter'){event.preventDefault();addRole('${kind}');}" /><button type="button" onclick="addRole('${kind}')">＋ 추가</button></div>`
     + `<div class="re-hint">이름을 바꾸면 이미 그 담당이 붙은 ${who}에게도 같이 바뀌어요. 삭제하면 ${who}에게서도 그 담당이 빠져요. 바꾼 뒤 맨 아래 저장 버튼을 눌러야 서버에 반영돼요.</div>`
@@ -5103,6 +5134,7 @@ function teamMeetings(team) {
 function renderTeams() {
   const panel = document.getElementById('panel-teams');
   if (!panel) return;
+  if (!TEAMS.includes(curTeam)) curTeam = TEAMS[0];
   const team = curTeam;
   const st = catStyle(team);
   panel.style.setProperty('--team-color', st.c);
@@ -6287,6 +6319,7 @@ function catOrder() {
 const SET_TABS = [['meet', '모임'], ['pack', '짐싸기'], ['baguio', '바기오'], ['bible', '성경'], ['roster', '명단']];
 const SET_HOME = [['bible', '성경읽기'], ['sched', '다가오는 일정'], ['mine', '내 담당·방·차량']];
 function applySettings() {
+  try { rebuildTeams(); } catch (e) {}
   const h = document.querySelector('header h1'); if (h) h.textContent = SET('title', '바기오 청소년부');
   BIBLE_PERIOD.start = SET('bibleStart', BIBLE_DEFAULT_PERIOD.start); BIBLE_PERIOD.end = SET('bibleEnd', BIBLE_DEFAULT_PERIOD.end);
   const ht = SET('hideTabs', {}) || {};
@@ -6303,6 +6336,66 @@ function setSet(k, v) {
   applySettings(); try { renderAll(); } catch (e) {}
 }
 function setSetMap(k, sub, on) { const m = Object.assign({}, SET(k, {}) || {}); if (on) m[sub] = true; else delete m[sub]; setSet(k, m); }
+function teamsCfg() { return teamsCfgOf(settingsData).map((t, k) => { const pal = TEAM_PALETTE[k % TEAM_PALETTE.length]; return { n: t.n, i: t.i || '⭐', c: t.c || pal.c, d: t.d || pal.d }; }); }
+function teamMigrate(old, neu) {   // 이름 변경(neu 있음) 또는 삭제(neu 없음): 담당·분류·자료에 저장된 이름을 같이 바꿈
+  const sw = arr => { const o = []; (arr || []).forEach(r => { const v = r === old ? neu : r; if (v && !o.includes(v)) o.push(v); }); return o; };
+  const t = new Set();
+  ['participants', 'teachers'].forEach(k => (state[k] || []).forEach(p => { if ((p.roles || []).includes(old)) { p.roles = sw(p.roles); t.add(k); } }));
+  if (state.roleOptions) ['student', 'teacher'].forEach(k => { if (Array.isArray(state.roleOptions[k]) && state.roleOptions[k].includes(old)) { state.roleOptions[k] = sw(state.roleOptions[k]); t.add('roleOptions'); } });
+  (state.prepSchedule || []).forEach(day => (day.items || []).forEach(it => { if ((it.categories || []).includes(old)) { it.categories = sw(it.categories); t.add('prepSchedule'); } }));
+  if ((state.teamLinks || []).some(l => l.team === old)) { state.teamLinks = state.teamLinks.map(l => l.team === old ? Object.assign(l, { team: neu }) : l).filter(l => l.team); t.add('teamLinks'); }
+  t.forEach(k => markDirty(k));
+  const co = (SET('catOrder', []) || []);
+  if (co.includes(old)) settingsData = Object.assign({}, settingsData, { catOrder: sw(co) });
+  const al = Object.assign({}, teamAliasOf(settingsData));
+  Object.keys(al).forEach(k => { if (al[k] === old) al[k] = neu || ''; });
+  al[old] = neu || '';
+  return al;
+}
+function teamsSave(list, alias) {
+  if (alias) setSet('teamAlias', alias);
+  if (settingsData.catOrder) setSet('catOrder', settingsData.catOrder);
+  setSet('teams', list);
+  try { renderPeople(); renderRoleBoxesAll(); } catch (e) {}
+}
+function teamRename(i, val) {
+  try { document.activeElement.blur(); } catch (e) {}
+  const list = teamsCfg(), old = list[i].n, name = (val || '').trim();
+  if (!name || name === old) { renderSettingsAdmin(); return; }
+  if (list.some(t => t.n === name) || name === '교사' || name === '전체 모임') { alert('이미 있는 이름이에요.'); renderSettingsAdmin(); return; }
+  const al = teamMigrate(old, name);
+  if (al[name] !== undefined) delete al[name];
+  list[i].n = name;
+  teamsSave(list, al);
+  renderSettingsAdmin();
+}
+function teamIcon(i, val) {
+  try { document.activeElement.blur(); } catch (e) {} const list = teamsCfg(); list[i].i = (val || '').trim() || '⭐'; teamsSave(list); renderSettingsAdmin(); }
+function teamMove(i, d) {
+  try { document.activeElement.blur(); } catch (e) {} const list = teamsCfg(), j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; teamsSave(list); renderSettingsAdmin(); }
+function teamAdd() {
+  try { document.activeElement.blur(); } catch (e) {}
+  const inp = document.getElementById('team-new-n'), ic = document.getElementById('team-new-i');
+  const name = (inp.value || '').trim(); if (!name) return;
+  const list = teamsCfg();
+  if (list.some(t => t.n === name) || name === '교사' || name === '전체 모임') { alert('이미 있는 이름이에요.'); return; }
+  const pal = TEAM_PALETTE[list.length % TEAM_PALETTE.length];
+  list.push({ n: name, i: (ic.value || '').trim() || '⭐', c: pal.c, d: pal.d });
+  const al = Object.assign({}, teamAliasOf(settingsData)); delete al[name];
+  if (state.roleOptions) { ['student', 'teacher'].forEach(k => { if (Array.isArray(state.roleOptions[k]) && !state.roleOptions[k].includes(name)) state.roleOptions[k].push(name); }); markDirty('roleOptions'); }
+  teamsSave(list, al);
+  renderSettingsAdmin();
+}
+function teamDelete(i) {
+  try { document.activeElement.blur(); } catch (e) {}
+  const list = teamsCfg(), old = list[i].n;
+  const n = ['participants', 'teachers'].reduce((a, k) => a + (state[k] || []).filter(p => (p.roles || []).includes(old)).length, 0);
+  if (!confirm(`'${old}' 팀을 삭제할까요?\n이 팀이 붙은 담당(${n}명)과 모임 분류에서도 빠져요.`)) return;
+  const al = teamMigrate(old, '');
+  list.splice(i, 1);
+  teamsSave(list, al);
+  renderSettingsAdmin();
+}
 function setCatMove(i, d) { const o = catOrder(), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; setSet('catOrder', o); }
 function renderSettingsAdmin() {
   const box = document.getElementById('set-admin'); if (!box) return;
@@ -6316,6 +6409,10 @@ function renderSettingsAdmin() {
     <div class="set-row"><span>성경읽기 종료일</span><input type="date" value="${escapeHtml(BIBLE_PERIOD.end)}" onchange="if(this.value)setSet('bibleEnd', this.value)"></div>
     <div class="set-row"><span>공지 새 글 표시 (일)</span><input type="number" min="1" max="90" value="${SET('noticeDays', 7)}" onchange="setSet('noticeDays', Math.max(1, +this.value || 7))" style="width:80px"></div>
     <div class="set-row"><span>홈 일정 묶음 기간 (일)</span><input type="number" min="1" max="90" value="${SET('schedDays', 10)}" onchange="setSet('schedDays', Math.max(1, +this.value || 10))" style="width:80px"></div>
+    <div class="hd-lb">사역팀</div>
+    ${teamsCfg().map((t, i) => `<div class="set-row"><span style="display:flex;gap:6px;align-items:center;flex:1;min-width:0;"><input type="text" value="${escapeHtml(t.i)}" maxlength="4" onchange="teamIcon(${i}, this.value)" style="width:46px;text-align:center;"><input type="text" value="${escapeHtml(t.n)}" onchange="teamRename(${i}, this.value)" style="flex:1;min-width:0;"></span><span class="ar"><button type="button" onclick="teamMove(${i},-1)">▲</button><button type="button" onclick="teamMove(${i},1)">▼</button><button type="button" onclick="teamDelete(${i})">삭제</button></span></div>`).join('')}
+    <div class="set-row"><span style="display:flex;gap:6px;align-items:center;flex:1;min-width:0;"><input type="text" id="team-new-i" placeholder="🙂" maxlength="4" style="width:46px;text-align:center;"><input type="text" id="team-new-n" placeholder="새 팀 이름" style="flex:1;min-width:0;" onkeydown="if(event.key==='Enter'){event.preventDefault();teamAdd();}"></span><span class="ar"><button type="button" onclick="teamAdd()">＋ 추가</button></span></div>
+    <div class="re-hint">이름을 바꾸면 이미 그 팀이 붙은 학생·교사·모임 분류도 같이 바뀌어요. 바꾼 뒤 관리 화면 맨 아래 저장 버튼도 눌러 주세요.</div>
     <div class="hd-lb">모임 분류 순서</div>
     ${catOrder().map((c, i) => `<div class="set-row"><span>${escapeHtml(c)}</span><span class="ar"><button type="button" onclick="setCatMove(${i},-1)">▲</button><button type="button" onclick="setCatMove(${i},1)">▼</button></span></div>`).join('')}
     <div class="hd-lb">홈 카드 보이기</div>
@@ -7994,8 +8091,7 @@ function injectDateTimeFields() {
       ? `<input type="tel" inputmode="numeric" maxlength="4" placeholder="YYYY" class="dp-y" id="${p}-y" /><span>년</span><input type="tel" inputmode="numeric" maxlength="2" placeholder="MM" class="dp-m" id="${p}-m" /><span>월</span><input type="tel" inputmode="numeric" maxlength="2" placeholder="DD" class="dp-d" id="${p}-d" /><span>일</span>`
       : `<select id="${p}-ampm" class="dp-ampm"><option value="오전">오전</option><option value="오후">오후</option></select><input type="tel" inputmode="numeric" maxlength="2" placeholder="시" class="dp-m" id="${p}-hour" /><span>시</span><input type="tel" inputmode="numeric" maxlength="2" placeholder="분" class="dp-m" id="${p}-minute" /><span>분</span>`;
   });
-  const cats = document.getElementById('pp-cats');
-  if (cats) cats.innerHTML = ['교사', ...TEAMS].map(c => `<label class="role-check"><input type="checkbox" class="pp-cat-box" value="${c}" /><span>${c}</span></label>`).join('');
+  renderCatBoxes();
 }
 injectDateTimeFields();
 
