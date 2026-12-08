@@ -6290,7 +6290,7 @@ const IMG_fit_m_xl='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEB
 function evSizeCardHtml(e) {
   const closed = evClosed(e), my = evSizeMine(e), key = evMyKey();
   const tag = closed ? '마감' : (e.deadline ? evDateTxt(e.deadline) + ' 마감' : '');
-  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}</div>${e.desc ? `<div class="ev-desc">${escapeHtml(e.desc)}</div>` : ''}<div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>`;
+  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}</div><div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>`;
   const tees = `<div class="sz-tees"><figure><img src="${IMG_tee_a}" alt="A 차콜" loading="lazy"><figcaption>A 차콜</figcaption></figure><figure><img src="${IMG_tee_b}" alt="B 딥네이비" loading="lazy"><figcaption>B 딥네이비</figcaption></figure></div>`;
   const btns = `<div class="sz-lab">사이즈 선택하기 <span>(해당 사이즈 클릭, 선택 수정 가능)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizeAsk('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
   const state = my ? `<div class="sz-me">내 사이즈: <b>${my}</b> ✓${closed ? '' : ' <span>다른 사이즈를 누르면 바뀌어요</span>'}</div>` : (closed ? '<div class="hc-hint">마감됐어요. 사이즈를 고르지 않았어요.</div>' : (key ? '' : `<div class="ev-note">이름을 고르면 사이즈를 고를 수 있어요 <button type="button" class="ev-go" onclick="openMeModal()">내 이름 고르기</button></div>`));
