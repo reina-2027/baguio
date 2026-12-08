@@ -1404,6 +1404,15 @@ header { display: block; position: static; padding: 12px 16px 10px; }
 
 /* 단체티 사이즈 조사 카드 */
 .sz-dd { background: #FFE9A8; color: #7A5A00; }
+.sz-note { margin: 10px 0 2px; padding: 10px 12px; border-radius: 12px; background: #fff6dc; border: 1px solid #f0dfa8; font-size: var(--fs-sub); line-height: 1.5; color: #3b3320; }
+.sz-note b { font-weight: 700; }
+.sz-ask { position: fixed; inset: 0; z-index: 3500; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.sz-ask-box { background: var(--card); border-radius: 18px; padding: 22px 18px 16px; width: 100%; max-width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.sz-ask-t { font-size: 1.05rem; font-weight: 700; text-align: center; margin-bottom: 18px; }
+.sz-ask-bt { display: flex; gap: 8px; }
+.sz-ask-bt button { flex: 1; padding: 12px 0; border-radius: 12px; font-family: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: var(--card); color: var(--text); }
+.sz-ask-bt .sz-ask-ok { background: var(--sky); border-color: var(--sky); color: #fff; }
+.sz-note-home { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; }
 .sz-tees { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 4px; }
 .sz-tees figure, .sz-fit figure { margin: 0; flex: 1; min-width: 0; text-align: center; }
 .sz-tees img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--border); background: #f4f2ec; aspect-ratio: 780 / 440; object-fit: cover; }
@@ -1508,9 +1517,9 @@ body[data-view="home"] .hd-sp { display: block; }
 
   <section class="panel" id="panel-home">
     <div id="home-bible"></div>
+    <div id="home-sched"></div>
     <div id="home-events"></div>
     <div id="home-notice"></div>
-    <div id="home-sched"></div>
     <div id="home-mine"></div>
     <div class="card" id="home-feed-admin" style="display:none;">
       <h2>공지 작성</h2>
@@ -4762,7 +4771,7 @@ function renderHome() {
   const { pend, done } = evHomeLists();
   document.getElementById('home-events').innerHTML = pend.map(e => evCardHtml(e, false)).join('');
   document.getElementById('home-done-events').innerHTML = done.length ? `<div class="hd-lb">응답한 카드</div>` + done.map(e => evCardHtml(e, true)).join('') : '';
-  document.getElementById('home-sched').innerHTML = HH.sched ? '' : homeSchedHtml();
+  document.getElementById('home-sched').innerHTML = (HH.sched ? '' : homeSchedHtml()) + (pend.some(e => e.kind === 'size') ? `<div class="sz-note sz-note-home">👕 <b>사역 기간은 월·화·수·목 4일이에요.</b><br>티셔츠 2장으로 월·수 / 화·목 번갈아 입어요. 입은 날 바로 손빨래해서 말려 주세요!</div>` : '');
   document.getElementById('home-mine').innerHTML = HH.mine ? '' : homeMineHtml();
   const fa = document.getElementById('home-feed-admin'); if (fa) fa.style.display = canEdit ? 'block' : 'none';
   updateDoneSum(done.length);
@@ -6223,6 +6232,19 @@ function evPollResultsHtml(e, my) {
 const TEE_SIZES = [['S', 42, 49, 65, 19], ['M', 46, 52, 69, 20], ['L', 50, 55, 73, 22], ['XL', 54, 58, 77, 24], ['XXL', 57, 63, 81, 25], ['XXXL', 60, 68, 84, 26]];
 const TEE_ORDER = TEE_SIZES.map(r => r[0]);
 function evSizeMine(e) { const k = evMyKey(); const a = k && e.ans ? e.ans[k] : null; return a && a.s ? a.s : ''; }
+function evSizeAsk(E, sz) {
+  if (!evNeedMe()) return;
+  const e = evFind(E); if (!e || evClosed(e) || !TEE_ORDER.includes(sz)) return;
+  if (evSizeMine(e) === sz) return;
+  const old = document.getElementById('sz-ask'); if (old) old.remove();
+  const o = document.createElement('div'); o.id = 'sz-ask'; o.className = 'sz-ask';
+  o.innerHTML = `<div class="sz-ask-box" role="dialog" aria-modal="true"><div class="sz-ask-t">${sz} 사이즈로 저장할까요?</div><div class="sz-ask-bt"><button type="button" class="sz-ask-no">취소</button><button type="button" class="sz-ask-ok">확인</button></div></div>`;
+  const close = () => o.remove();
+  o.addEventListener('click', ev => { if (ev.target === o) close(); });
+  o.querySelector('.sz-ask-no').onclick = close;
+  o.querySelector('.sz-ask-ok').onclick = () => { close(); evSizePick(E, sz); navToast('저장했어요'); };
+  document.body.appendChild(o);
+}
 function evSizePick(E, sz) {
   if (!evNeedMe()) return;
   const key = evMyKey(), e = evFind(E); if (!e || evClosed(e) || !TEE_ORDER.includes(sz)) return;
@@ -6247,7 +6269,7 @@ function evSizeCardHtml(e) {
   const tag = evSizeDday(e);
   const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}</div>${e.desc ? `<div class="ev-desc">${escapeHtml(e.desc)}</div>` : ''}${e.deadline ? `<div class="ev-meta"><span class="ev-dl">${evDateTxt(e.deadline)}까지</span> · 두 티셔츠를 하나씩 받아요</div>` : ''}`;
   const tees = `<div class="sz-tees"><figure><img src="${IMG_tee_a}" alt="A 차콜" loading="lazy"><figcaption>A 차콜</figcaption></figure><figure><img src="${IMG_tee_b}" alt="B 딥네이비" loading="lazy"><figcaption>B 딥네이비</figcaption></figure></div>`;
-  const btns = `<div class="sz-lab">내 사이즈 <span>(두 티셔츠 모두 같은 사이즈)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizePick('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
+  const btns = `<div class="sz-lab">내 사이즈 <span>(두 티셔츠 모두 같은 사이즈)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizeAsk('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
   const state = my ? `<div class="sz-me">내 사이즈: <b>${my}</b> ✓${closed ? '' : ' <span>다른 사이즈를 누르면 바뀌어요</span>'}</div>` : (closed ? '<div class="hc-hint">마감됐어요. 사이즈를 고르지 않았어요.</div>' : (key ? '<div class="hc-hint">사이즈 하나를 눌러 고르세요</div>' : `<div class="ev-note">이름을 고르면 사이즈를 고를 수 있어요 <button type="button" class="ev-go" onclick="openMeModal()">내 이름 고르기</button></div>`));
   const tbl = `<div class="sz-lab">치수표 <span>(cm · 단면 기준 · 옆구리 사양, 봉제선 없음)</span></div><table class="sz-t"><tr><th>사이즈</th><th>어깨</th><th>가슴</th><th>총기장</th><th>소매</th></tr>${TEE_SIZES.map(r => `<tr${my === r[0] ? ' class="on"' : ''}><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</table>`;
   const fit = `<div class="sz-lab">모델 착용 참고 <span>(같은 티셔츠의 다른 색 사진이에요)</span></div><div class="sz-fit"><figure><img src="${IMG_fit_f_m}" alt="160cm 여성 M" loading="lazy"><figcaption><b>160cm 여성</b><br>M 착용</figcaption></figure><figure><img src="${IMG_fit_m_l}" alt="181cm 남성 L" loading="lazy"><figcaption><b>181cm 남성</b><br>L 착용</figcaption></figure><figure><img src="${IMG_fit_m_xl}" alt="181cm 남성 XL" loading="lazy"><figcaption><b>181cm 남성</b><br>XL 착용 (차콜)</figcaption></figure></div><div class="hc-sub" style="margin-top:8px;">평소 잘 맞는 티셔츠를 바닥에 펴고 가슴 폭을 재서 표의 "가슴 단면"과 비교해 보세요. 모델 몸무게는 알 수 없어 참고용이에요.</div>`;
