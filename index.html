@@ -1402,6 +1402,28 @@ header { display: block; position: static; padding: 12px 16px 10px; }
 .bb-comm-h .bb-comm-p { font-size: 0.74rem; font-weight: 600; letter-spacing: -0.02em; min-width: 0; }
 .sch-activity-desc, .content-desc, .mt-card .content-desc { font-size: 0.93rem; }
 
+/* 단체티 사이즈 조사 카드 */
+.sz-dd { background: #FFE9A8; color: #7A5A00; }
+.sz-tees { display: flex; gap: 8px; margin: 10px 0 4px; }
+.sz-tees figure, .sz-fit figure { margin: 0; flex: 1; min-width: 0; text-align: center; }
+.sz-tees img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--border); background: #f4f2ec; aspect-ratio: 780 / 440; object-fit: cover; }
+.sz-tees figcaption { font-size: var(--fs-sub); font-weight: 600; margin-top: 4px; }
+.sz-lab { font-size: var(--fs-body); font-weight: 700; margin: 14px 0 6px; }
+.sz-lab span { font-size: var(--fs-sub); font-weight: 500; color: var(--muted); }
+.sz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sz-b { border: 1.5px solid var(--border); background: var(--card); color: var(--text); border-radius: 12px; padding: 11px 0; font-family: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.sz-b.on { background: var(--sky); border-color: var(--sky); color: #fff; }
+.sz-b:disabled { opacity: .55; cursor: default; }
+.sz-me { margin-top: 8px; font-size: var(--fs-body); color: #2F7D4F; font-weight: 600; }
+.sz-me span { color: var(--muted); font-weight: 500; font-size: var(--fs-sub); }
+.sz-t { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }
+.sz-t th, .sz-t td { padding: 7px 4px; text-align: center; border-bottom: 1px solid var(--border); }
+.sz-t th { color: var(--muted); font-weight: 600; }
+.sz-t tr.on td { background: var(--sky-soft); }
+.sz-fit { display: flex; gap: 8px; }
+.sz-fit img { width: 100%; display: block; border-radius: 10px; aspect-ratio: 5 / 7; object-fit: cover; }
+.sz-fit figcaption { font-size: var(--fs-sub); margin-top: 4px; line-height: 1.4; }
+.sz-sum { background: var(--sky-soft); border-radius: 10px; padding: 8px 10px; margin-bottom: 4px; }
 /* 볼드 줄이기 + 저장바 */
 .hc-big, .hs-t, .hn-title, .mt-title, .bb-top-t, .bb-top-t.sm, .ev-card > .hc-h .hc-t, .ev-ft { font-weight: 700; }
 .hc-t, .hm-v, .hc-go, .hs-more, .hs-link, .ev-mine button, .ev-more, .ev-skip, .hn-ok { font-weight: 600; }
@@ -6069,7 +6091,7 @@ function demoRsvp(key, v) { DEMO.rsvp[key] = DEMO.rsvp[key] === v ? '' : v; rend
 let wishes = {};
 let eventsData = {};
 const WISH_DAILY_MAX = 5, WISH_MAX_LEN = 60;
-const EV_KINDS = { wish: '의견 모으기', poll: '투표', text: '짧은 답변' };
+const EV_KINDS = { wish: '의견 모으기', poll: '투표', text: '짧은 답변', size: '사이즈 조사' };
 const evFP = (...p) => new firebase.firestore.FieldPath('events', ...p);
 const wishFP = (...p) => new firebase.firestore.FieldPath('wishes', ...p);
 const evFV = () => firebase.firestore.FieldValue;
@@ -6096,6 +6118,7 @@ function evAnswered(e, key) {
   if (!key) return false;
   if (e.kind === 'poll') return !!(e.ans && e.ans[key]);
   if (e.kind === 'text') return !!(e.ans && e.ans[key] && e.ans[key].t);
+  if (e.kind === 'size') return !!(e.ans && e.ans[key] && e.ans[key].s);
   return evItemList(e.id).some(w => w.by === key) || !!(e.skip && e.skip[key]);
 }
 function evWho(e) { return e.kind === 'wish' ? Array.from(new Set(evItemList(e.id).map(w => w.by).concat(Object.keys(e.skip || {})))) : Object.keys(e.ans || {}); }
@@ -6195,7 +6218,65 @@ function evPollResultsHtml(e, my) {
     return `<button type="button" class="ev-opt${my === o.id ? ' on' : ''}" onclick="evVote('${e.id}','${o.id}')"${evClosed(e) ? ' disabled' : ''}><span class="ev-fill" style="width:${e.showResults && my ? pct : 0}%"></span><span class="ev-lab">${escapeHtml(o.label)}</span>${e.showResults && my ? `<span class="ev-n">${n}명</span>` : ''}</button>`;
   }).join('');
 }
+
+// ----- 단체티 사이즈 조사 (카드 종류: size) -----
+const TEE_SIZES = [['S', 42, 49, 65, 19], ['M', 46, 52, 69, 20], ['L', 50, 55, 73, 22], ['XL', 54, 58, 77, 24], ['XXL', 57, 63, 81, 25], ['XXXL', 60, 68, 84, 26]];
+const TEE_ORDER = TEE_SIZES.map(r => r[0]);
+function evSizeMine(e) { const k = evMyKey(); const a = k && e.ans ? e.ans[k] : null; return a && a.s ? a.s : ''; }
+function evSizePick(E, sz) {
+  if (!evNeedMe()) return;
+  const key = evMyKey(), e = evFind(E); if (!e || evClosed(e) || !TEE_ORDER.includes(sz)) return;
+  const prev = evGet(E, ['ans', key]); const v = { s: sz, ts: Date.now() };
+  evSet(E, ['ans', key], v); renderHome();
+  evDo(evUpd(evFP(E, 'ans', key), v), () => evSet(E, ['ans', key], prev));
+}
+function evSizeDday(e) {
+  if (evClosed(e)) return '마감';
+  if (!e.deadline) return '';
+  const d = bibleDayDiff(bibleToday(), e.deadline);
+  return d <= 0 ? '오늘 마감' : d === 1 ? '내일 마감' : '마감 D-' + d;
+}
+function evSizeCardHtml(e) {
+  const closed = evClosed(e), my = evSizeMine(e), key = evMyKey();
+  const tag = evSizeDday(e);
+  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}</div>${e.desc ? `<div class="ev-desc">${escapeHtml(e.desc)}</div>` : ''}${e.deadline ? `<div class="ev-meta"><span class="ev-dl">${evDateTxt(e.deadline)}까지</span> · 두 티셔츠를 하나씩 받아요</div>` : ''}`;
+  const tees = `<div class="sz-tees"><figure><img src="tee-a.jpg" alt="A 차콜" loading="lazy"><figcaption>A 차콜</figcaption></figure><figure><img src="tee-b.jpg" alt="B 딥네이비" loading="lazy"><figcaption>B 딥네이비</figcaption></figure></div>`;
+  const btns = `<div class="sz-lab">내 사이즈 <span>(두 티셔츠 모두 같은 사이즈)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizePick('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
+  const state = my ? `<div class="sz-me">내 사이즈: <b>${my}</b> ✓${closed ? '' : ' <span>다른 사이즈를 누르면 바뀌어요</span>'}</div>` : (closed ? '<div class="hc-hint">마감됐어요. 사이즈를 고르지 않았어요.</div>' : (key ? '<div class="hc-hint">사이즈 하나를 눌러 고르세요</div>' : `<div class="ev-note">이름을 고르면 사이즈를 고를 수 있어요 <button type="button" class="ev-go" onclick="openMeModal()">내 이름 고르기</button></div>`));
+  const tbl = `<div class="sz-lab">치수표 <span>(cm · 단면 기준 · 옆구리 사양, 봉제선 없음)</span></div><table class="sz-t"><tr><th>사이즈</th><th>어깨</th><th>가슴</th><th>총기장</th><th>소매</th></tr>${TEE_SIZES.map(r => `<tr${my === r[0] ? ' class="on"' : ''}><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</table>`;
+  const fit = `<div class="sz-lab">모델 착용 참고 <span>(같은 티셔츠의 다른 색 사진이에요)</span></div><div class="sz-fit"><figure><img src="fit-f-m.jpg" alt="160cm 여성 M" loading="lazy"><figcaption><b>160cm 여성</b><br>M 착용</figcaption></figure><figure><img src="fit-m-l.jpg" alt="181cm 남성 L" loading="lazy"><figcaption><b>181cm 남성</b><br>L 착용</figcaption></figure><figure><img src="fit-m-xl.jpg" alt="181cm 남성 XL" loading="lazy"><figcaption><b>181cm 남성</b><br>XL 착용 (차콜)</figcaption></figure></div><div class="hc-sub" style="margin-top:8px;">평소 잘 맞는 티셔츠를 바닥에 펴고 가슴 폭을 재서 표의 "가슴 단면"과 비교해 보세요. 모델 몸무게는 알 수 없어 참고용이에요.</div>`;
+  return `<div class="card hc ev-card sz-card">${head}${tees}${btns}${state}${tbl}${fit}</div>`;
+}
+function evSizeStats(e) {
+  const aud = evAudiencePeople(e), ans = e.ans || {};
+  const by = {}; TEE_ORDER.forEach(z => by[z] = []);
+  const answered = [];
+  aud.forEach(p => { const a = ans[p.key]; if (a && a.s && by[a.s]) { by[a.s].push(p); answered.push(p); } });
+  const none = aud.filter(p => !(ans[p.key] && ans[p.key].s));
+  const nT = answered.filter(p => p.role === 'teacher').length;
+  return { aud, by, answered, none, nT, nS: answered.length - nT };
+}
+const evSizeName = p => p.name + (p.role === 'teacher' ? '(교)' : '');
+function evSizeAdminHtml(e) {
+  const st = evSizeStats(e);
+  const rows = TEE_ORDER.map(z => `<div class="ev-res"><b>${z}</b> ${st.by[z].length}명<br><span>${st.by[z].map(evSizeName).map(escapeHtml).join(', ') || '-'}</span></div>`).join('');
+  return `<div class="ev-res sz-sum"><b>총 ${st.answered.length}명</b> · 학생 ${st.nS} · 교사 ${st.nT}<br><span>티셔츠 ${st.answered.length * 2}벌 (A 차콜 ${st.answered.length} + B 딥네이비 ${st.answered.length})</span></div>${rows}`;
+}
+function evSizeCopy(E) {
+  const e = evFind(E); if (!e) return; const st = evSizeStats(e);
+  copyText(`단체티 사이즈 (총 ${st.answered.length}명 · 티셔츠 ${st.answered.length * 2}벌)\n` + TEE_ORDER.map(z => `${z} (${st.by[z].length}명): ${st.by[z].map(evSizeName).join(', ')}`).join('\n') + `\n\n미응답 (${st.none.length}명): ${st.none.map(evSizeName).join(', ')}`);
+}
+function evSizeCsv(E) {
+  const e = evFind(E); if (!e) return; const st = evSizeStats(e), ans = e.ans || {};
+  const rows = [['이름', '구분', '사이즈', '선택 시각']];
+  st.aud.forEach(p => { const a = ans[p.key]; rows.push([p.name, p.role === 'teacher' ? '교사' : '학생', a && a.s ? a.s : '', a && a.ts ? new Date(a.ts).toLocaleString('ko-KR') : '']); });
+  const csv = '﻿' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = '단체티_사이즈.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function evSetDeadline(E, v) { evSetField(E, 'deadline', v || ''); }
 function evCardHtml(e, done) {
+  if (e.kind === 'size') return evSizeCardHtml(e);
   const key = evMyKey(), closed = evClosed(e);
   const dl = e.deadline ? `<span class="ev-dl">${evDateTxt(e.deadline)}까지</span>` : '';
   const head = `<div class="hc-h"><span class="hc-ic ic-g">💬</span><span class="hc-t">${escapeHtml(e.title)}</span><span class="ev-kind">${closed ? '마감' : EV_KINDS[e.kind]}</span></div>${e.desc ? `<div class="ev-desc">${escapeHtml(e.desc)}</div>` : ''}${dl ? `<div class="ev-meta">${dl}</div>` : ''}`;
@@ -6239,7 +6320,7 @@ function evHomeLists() {
   const all = evAll().filter(e => !(e.legacy && e.hidden !== false)).filter(e => !browseMode || e.id.charAt(0) === 'd').filter(e => canEdit ? true : (me ? evAudienceOk(e, role) : evAudienceOk(e, '')));
   const key = evMyKey();
   const pend = [], done = [];
-  all.forEach(e => { if (!evClosed(e) && !evAnswered(e, key)) pend.push(e); else done.push(e); });
+  all.forEach(e => { if (!evClosed(e) && (e.kind === 'size' || !evAnswered(e, key))) pend.push(e); else done.push(e); });
   return { pend, done };
 }
 
@@ -6256,7 +6337,9 @@ function evAdminRowHtml(e) {
   if (open) {
     const none = aud.filter(p => !who.has(p.key)).map(p => p.name);
     let res = '';
-    if (e.kind === 'poll') {
+    if (e.kind === 'size') {
+      res = evSizeAdminHtml(e);
+    } else if (e.kind === 'poll') {
       res = (e.options || []).map(o => { const names = Object.keys(e.ans || {}).filter(k => e.ans[k] === o.id).map(k => (meFind(k) || {}).name || k); return `<div class="ev-res"><b>${escapeHtml(o.label)}</b> ${names.length}명<br><span>${names.map(escapeHtml).join(', ') || '-'}</span></div>`; }).join('');
     } else if (e.kind === 'text') {
       res = Object.keys(e.ans || {}).map(k => `<div class="ev-res"><b>${escapeHtml((meFind(k) || {}).name || k)}</b> <span>${escapeHtml((e.ans[k] || {}).t || '')}</span></div>`).join('') || '<div class="ev-res"><span>아직 응답이 없어요.</span></div>';
@@ -6264,11 +6347,12 @@ function evAdminRowHtml(e) {
       res = `<div class="ev-res"><span>${evItemList(e.id).length}개의 글 · 나도요 순위와 반영 처리는 아래 글 목록에서 해요.</span></div>` + evItemList(e.id).sort((a, b) => evLikeN(b) - evLikeN(a)).map(w => `<div class="ev-res"><b>${escapeHtml(w.text)}</b> <span>나도요 ${evLikeN(w)} · ${escapeHtml(w.name || '')}</span></div>`).join('');
     }
     detail = `<div class="ev-detail">${res}<div class="ev-res"><b>미응답 ${none.length}명</b><br><span>${none.map(escapeHtml).join(', ') || '모두 응답했어요'}</span></div>
-      <div class="ev-acts">${none.length ? `<button type="button" onclick="evCopyNone('${e.id}')">미응답 안내 문구 복사</button>` : ''}${e.kind === 'wish' ? `<button type="button" onclick="evWishCopyRank('${e.id}')">순위 복사</button>` : ''}</div></div>`;
+      <div class="ev-acts">${e.kind === 'size' ? `<button type="button" onclick="evSizeCopy('${e.id}')">명단 복사</button><button type="button" onclick="evSizeCsv('${e.id}')">엑셀로 내려받기</button>` : ''}${none.length ? `<button type="button" onclick="evCopyNone('${e.id}')">미응답 안내 문구 복사</button>` : ''}${e.kind === 'wish' ? `<button type="button" onclick="evWishCopyRank('${e.id}')">순위 복사</button>` : ''}</div></div>`;
   }
   return `<div class="ev-arow">
     <div class="ev-ahead" onclick="evAdminToggle('${e.id}')"><div><b>${escapeHtml(e.title)}</b><div class="ev-ameta">${EV_KINDS[e.kind]} · ${e.audience === 'student' ? '학생' : e.audience === 'teacher' ? '교사' : '전체'}${e.deadline ? ' · ~' + evDateTxt(e.deadline) : ''} · 응답 ${ans}/${aud.length}</div></div><span class="ev-st2${hidden ? ' off' : closed ? ' off' : ''}">${hidden ? '숨김' : closed ? '마감' : '진행 중'}</span></div>
     ${detail}
+    <div class="ev-acts" style="align-items:center;"><span class="ev-ameta">마감일</span><input type="date" value="${escapeHtml(e.deadline || '')}" onchange="evSetDeadline('${e.id}', this.value)" style="padding:6px 8px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:0.85rem;background:var(--card);color:var(--text);"></div>
     <div class="ev-acts">${e.legacy ? `<button type="button" onclick="evSetField('wish','hidden',${hidden ? 'false' : 'true'})">${hidden ? '홈에 올리기' : '홈에서 숨기기'}</button>` : ''}<button type="button" onclick="evSetField('${e.id}','closed',${closed && e.closed ? 'false' : 'true'})">${closed && e.closed ? '다시 열기' : '마감하기'}</button><button type="button" onclick="evCopy('${e.id}')">복사</button><button type="button" class="del" onclick="evDelete('${e.id}')">삭제</button></div>
   </div>`;
 }
@@ -6298,7 +6382,7 @@ function evCopyNone(E) {
 }
 function evFormHtml() {
   return `<div class="ev-form"><div class="ev-ft">새 카드 만들기</div>
-    <label>종류</label><div class="chips" id="evf-kind"><span class="c on" data-v="wish">의견 모으기</span><span class="c" data-v="poll">투표</span><span class="c" data-v="text">짧은 답변</span></div>
+    <label>종류</label><div class="chips" id="evf-kind"><span class="c on" data-v="wish">의견 모으기</span><span class="c" data-v="poll">투표</span><span class="c" data-v="text">짧은 답변</span><span class="c" data-v="size">사이즈 조사</span></div>
     <label>제목</label><input id="evf-title" maxlength="40" placeholder="예: 바기오에서 먹고 싶은 것" />
     <label>설명 (선택)</label><input id="evf-desc" maxlength="100" placeholder="한 줄 설명" />
     <div id="evf-opt-wrap" style="display:none;"><label>선택지 (한 줄에 하나씩)</label><textarea id="evf-opts" placeholder="예:\n치킨\n피자\n햄버거"></textarea></div>
@@ -6430,7 +6514,14 @@ function renderEventAdmin() {
     box.addEventListener('click', ev => {
       const c = ev.target.closest('.chips .c'); if (!c) return;
       c.parentElement.querySelectorAll('.c').forEach(x => x.classList.toggle('on', x === c));
-      if (c.parentElement.id === 'evf-kind') document.getElementById('evf-opt-wrap').style.display = c.dataset.v === 'poll' ? 'block' : 'none';
+      if (c.parentElement.id === 'evf-kind') {
+        document.getElementById('evf-opt-wrap').style.display = c.dataset.v === 'poll' ? 'block' : 'none';
+        if (c.dataset.v === 'size') {
+          const t = document.getElementById('evf-title'), d = document.getElementById('evf-dl');
+          if (!t.value.trim()) t.value = '단체티 사이즈 조사';
+          if (!d.value) d.value = '2026-12-13';
+        }
+      }
     });
   }
   const list = evAll();
