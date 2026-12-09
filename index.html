@@ -1434,6 +1434,8 @@ body[data-view="home"] #home-sched .hs-item { padding: 0; }
 body[data-view="home"] #home-sched .hs-ln { margin-top: 5px; }
 body[data-view="home"] #home-sched .hs-ln + .hs-ln { margin-top: 2px; }
 body[data-view="home"] #home-sched .hs-more { margin-top: 8px; }
+.sz-card { scroll-margin-top: 70px; }
+.sz-share { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border: 1px solid var(--border); background: #fff; border-radius: 50%; font-size: 1rem; padding: 0; line-height: 1; cursor: pointer; }
 .sz-info { word-break: keep-all; font-size: 1rem; line-height: 1.55; margin: 8px 0 12px; color: var(--text); }
 .sz-info b { font-weight: 700; color: #b45309; }
 .sz-tees { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 4px; }
@@ -6255,6 +6257,12 @@ function evPollResultsHtml(e, my) {
 const TEE_SIZES = [['S', 42, 49, 65, 19], ['M', 46, 52, 69, 20], ['L', 50, 55, 73, 22], ['XL', 54, 58, 77, 24], ['XXL', 57, 63, 81, 25], ['XXXL', 60, 68, 84, 26]];
 const TEE_ORDER = TEE_SIZES.map(r => r[0]);
 function evSizeMine(e) { const k = evMyKey(); const a = k && e.ans ? e.ans[k] : null; return a && a.s ? a.s : ''; }
+function evSizeShare() {
+  const url = location.origin + location.pathname + '#size';
+  const text = '단체티 사이즈 조사예요. 링크를 눌러 사이즈를 골라 주세요!';
+  if (navigator.share) { navigator.share({ title: '단체티 사이즈 조사', text, url }).catch(() => {}); return; }
+  copyText(text + '\n' + url);
+}
 function evSizeAsk(E, sz) {
   if (!evNeedMe()) return;
   const e = evFind(E); if (!e || evClosed(e) || !TEE_ORDER.includes(sz)) return;
@@ -6290,7 +6298,7 @@ const IMG_fit_m_xl='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEB
 function evSizeCardHtml(e) {
   const closed = evClosed(e), my = evSizeMine(e), key = evMyKey();
   const tag = closed ? '마감' : (e.deadline ? evDateTxt(e.deadline) + ' 마감' : '');
-  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}</div><div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>`;
+  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}<button type="button" class="sz-share" onclick="evSizeShare()" aria-label="링크 공유">🔗</button></div><div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>`;
   const tees = `<div class="sz-tees"><figure><img src="${IMG_tee_a}" alt="A 차콜" loading="lazy"><figcaption>A 차콜</figcaption></figure><figure><img src="${IMG_tee_b}" alt="B 딥네이비" loading="lazy"><figcaption>B 딥네이비</figcaption></figure></div>`;
   const btns = `<div class="sz-lab">사이즈 선택하기 <span>(해당 사이즈 클릭, 선택 수정 가능)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizeAsk('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
   const state = my ? `<div class="sz-me">내 사이즈: <b>${my}</b> ✓${closed ? '' : ' <span>다른 사이즈를 누르면 바뀌어요</span>'}</div>` : (closed ? '<div class="hc-hint">마감됐어요. 사이즈를 고르지 않았어요.</div>' : (key ? '' : `<div class="ev-note">이름을 고르면 사이즈를 고를 수 있어요 <button type="button" class="ev-go" onclick="openMeModal()">내 이름 고르기</button></div>`));
@@ -8135,7 +8143,7 @@ function nextEvRender() {
     <div class="ne-more">눌러서 자세히 보기 ›</div></div>`;
 }
 // ----- 글·일정 주소 링크: 앱주소/#post=글번호 , 앱주소/#ps=일정번호 → 열면 바로 그 글로 이동 -----
-let pendingDeep = (() => { const m = /^#(post|ps)=(.+)$/.exec(location.hash || ''); if (!m) return null; try { return { t: m[1], id: decodeURIComponent(m[2]) }; } catch (e) { return null; } })();
+let pendingDeep = (() => { const m = /^#(?:(post|ps)=(.+)|(size))$/.exec(location.hash || ''); if (!m) return null; try { return m[3] ? { t: 'size', id: '' } : { t: m[1], id: decodeURIComponent(m[2]) }; } catch (e) { return null; } })();
 function deepFlash(el) {
   if (!el) return;
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -8145,7 +8153,9 @@ function deepLinkTry() {
   if (!pendingDeep) return;
   const d = pendingDeep;
   let found = false;
-  if (d.t === 'post') {
+  if (d.t === 'size') {
+    if (evAll().some(e => e.kind === 'size' && !e.deleted)) { found = true; showView('home'); setTimeout(() => { const el = document.querySelector('.sz-card'); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ne-flash'); setTimeout(() => el.classList.remove('ne-flash'), 2200); }, 200); }
+  } else if (d.t === 'post') {
     if ((state.posts || []).some(p => p.id === d.id)) { found = true; showView('home'); setTimeout(() => { const el = document.getElementById('post-' + d.id); const dt = el && el.closest('details'); if (dt) dt.open = true; deepFlash(el); }, 120); }
   } else {
     for (const day of (state.prepSchedule || [])) {
@@ -8160,7 +8170,7 @@ function deepLinkTry() {
   if (!found && !sawMeaningfulData) return;      // 아직 서버 자료가 안 왔을 수 있음 → 다음에 다시 시도
   pendingDeep = null;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-  if (!found) alert('삭제됐거나 찾을 수 없는 글이에요.');
+  if (!found) alert(d.t === 'size' ? '단체티 사이즈 조사 카드를 찾을 수 없어요.' : '삭제됐거나 찾을 수 없는 글이에요.');
 }
 function nextEvGo() {
   const t = window.__nextEvTarget; if (!t) return;
