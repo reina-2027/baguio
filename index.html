@@ -1436,6 +1436,10 @@ body[data-view="home"] #home-sched .hs-ln + .hs-ln { margin-top: 2px; }
 body[data-view="home"] #home-sched .hs-more { margin-top: 8px; }
 .sz-card { scroll-margin-top: 70px; }
 .sz-share { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border: 1px solid var(--border); background: #fff; border-radius: 50%; font-size: 1rem; padding: 0; line-height: 1; cursor: pointer; }
+.adm-sum { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: #f6f8f5; font-size: .95rem; line-height: 1.5; }
+.adm-t { font-weight: 800; margin-bottom: 4px; } .adm-t span { font-weight: 500; font-size: .8rem; color: var(--sub, #777); }
+.adm-tot { margin-bottom: 6px; } .adm-r { margin-top: 4px; word-break: keep-all; } .adm-r span { color: var(--sub, #555); } .adm-n b { color: #c2410c; }
+.adm-bt { display: flex; gap: 8px; margin-top: 10px; } .adm-bt button { flex: 1; padding: 9px 0; border: 1px solid var(--border); border-radius: 10px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .sz-info { word-break: keep-all; font-size: 1rem; line-height: 1.55; margin: 8px 0 12px; color: var(--text); }
 .sz-info b { font-weight: 700; color: #b45309; }
 .sz-tees { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 4px; }
@@ -3222,7 +3226,7 @@ function personRowHtml({ id, name, sub, roles, extra, assign, onclick }) {
         </div>
         ${roles && roles.length ? `<div class="p-tags">${roles.map(r => `<span class="p-tag">${escapeHtml(r)}</span>`).join('')}</div>` : ''}
         ${extra}
-        ${canEdit && id ? `<div class="p-code">🔑 해제 코드 ${meCode(((state.participants || []).some(x => x.id === id) ? 'p_' : 't_') + id)} <button type="button" class="p-code-btn" onclick="event.stopPropagation(); copyMyCode('${id}')">안내 복사</button></div>` : ''}
+        ${canEdit && id ? `<div class="p-code">🔑 입장 코드 ${meCode(((state.participants || []).some(x => x.id === id) ? 'p_' : 't_') + id)} <button type="button" class="p-code-btn" onclick="event.stopPropagation(); copyMyCode('${id}')">안내 복사</button></div>` : ''}
       </div>
       ${canEdit ? '<span class="p-chev">›</span>' : ''}
     </div>`;
@@ -4447,11 +4451,11 @@ function personCodeInfo(id) {
 function copyMyCode(id) {
   const c = personCodeInfo(id); if (!c) return;
   const who = c.role === 'teacher' ? teacherTitle(c.name) : c.name + '님';
-  copyText(who + ' 이름 코드는 ' + c.code + '예요.\n앱에서 내 이름을 누르면 코드를 물어봐요. 그때 입력해 주세요.');
+  copyText(who + ' 입장 코드는 ' + c.code + '예요.\n앱에서 내 이름을 누르면 코드를 물어봐요. 그때 입력해 주세요.');
 }
 function copyAllCodes() {
   const rows = [...(state.participants || []).slice().sort(byName).map(p => ({ n: p.name, id: p.id })), ...(state.teachers || []).slice().sort(byName).map(t => ({ n: t.name, id: t.id }))];
-  copyText('이름 코드 명단\n' + rows.map(r => r.n + ' : ' + personCodeInfo(r.id).code).join('\n'));
+  copyText('입장 코드 명단\n' + rows.map(r => r.n + ' : ' + personCodeInfo(r.id).code).join('\n'));
 }
 function copyText(t) {
   const done = () => alert('복사했어요. 단톡방에 붙여넣기 하세요.');
@@ -5397,12 +5401,9 @@ function setMeLock(on) {
   meLockedFlag = !!on;
   try { if (on) localStorage.setItem(ME_LOCK_KEY, '1'); else localStorage.removeItem(ME_LOCK_KEY); } catch (e) {}
 }
-// 해제코드: 사람마다 정해진 4자리 숫자 (관리모드 명단에서 확인)
+// 입장(해제)코드: 모두 같은 8자리 숫자
 function meCode(key) {
-  let x = 2166136261;
-  const s = 'baguio-unlock-' + key;
-  for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; }
-  return String(1000 + (x % 9000));
+  return '20270110';   // 입장 코드: 모두 같은 코드
 }
 function tryUnlockMe() {
   const v = (document.getElementById('me-code').value || '').trim();
@@ -5514,16 +5515,16 @@ function renderMeModal() {
     const g = meFind(meGateKey);
     const gn = g ? (g.role === 'teacher' ? teacherTitle(g.name) : `${g.name}님`) : '';
     box.innerHTML = `<h2 style="margin:0 0 4px;">🔑 ${escapeHtml(gn)} 코드를 입력해 주세요</h2>
-      <div class="bb-sub" style="margin:0 0 10px;">내 코드는 숫자 4자리예요. 모르면 선생님께 물어보세요.</div>
-      <input id="me-gate-code" class="me-search" inputmode="numeric" maxlength="4" placeholder="코드 4자리" onkeydown="if(event.key==='Enter')meGateOk()" />
+      <div class="bb-sub" style="margin:0 0 10px;">입장 코드는 숫자 8자리예요. 모르면 선생님께 물어보세요.</div>
+      <input id="me-gate-code" class="me-search" inputmode="numeric" maxlength="8" placeholder="입장 코드 8자리" onkeydown="if(event.key==='Enter')meGateOk()" />
       <div class="bb-sheet-actions" style="margin-top:12px;"><button class="bb-close" onclick="meGateCancel()">취소</button><button class="primary" onclick="meGateOk()">확인</button></div>`;
     return;
   }
   if (meLocked() && !pend) {
     const mm = meFind(meKey);
     box.innerHTML = `<h2 style="margin:0 0 4px;">🔒 이름이 잠겨 있어요</h2>
-      <div class="bb-sub" style="margin:0 0 10px;">지금: <b>${escapeHtml(mm.name)}</b> · 한 번 고른 이름은 바꿀 수 없어요. 잘못 골랐다면 선생님께 해제코드(숫자 4자리)를 받아 입력하세요.</div>
-      <input id="me-code" class="me-search" inputmode="numeric" maxlength="4" placeholder="해제코드 4자리" onkeydown="if(event.key==='Enter')tryUnlockMe()" />
+      <div class="bb-sub" style="margin:0 0 10px;">지금: <b>${escapeHtml(mm.name)}</b> · 한 번 고른 이름은 바꿀 수 없어요. 잘못 골랐다면 선생님께 입장 코드(숫자 8자리)를 받아 입력하세요.</div>
+      <input id="me-code" class="me-search" inputmode="numeric" maxlength="8" placeholder="입장 코드 8자리" onkeydown="if(event.key==='Enter')tryUnlockMe()" />
       <div class="bb-sheet-actions" style="margin-top:12px;"><button class="bb-close" onclick="closeMeModal()">닫기</button><button class="primary" onclick="tryUnlockMe()">해제</button></div>`;
     return;
   }
@@ -5537,8 +5538,8 @@ function renderMeModal() {
   const st = people.filter(x => x.role === 'student'), te = people.filter(x => x.role === 'teacher');
   const btn = x => `<button class="bb-pick${x.role === 'teacher' ? ' teacher' : ''}" data-n="${escapeHtml(x.name)}" onclick="pickMe('${x.key}')"><span>${escapeHtml(x.name)}</span>${x.sub ? `<small>${escapeHtml(x.sub)}</small>` : ''}</button>`;
   const cur = (meFind(meKey) || {}).name || '';
-  box.innerHTML = `${meForced && !SET('noBrowse', false) ? '<button type="button" class="me-browse" onclick="startBrowse()">둘러보기 <span style="font-weight:600;font-size:0.82rem;opacity:.85;">· 이름선택 없이 구경해요</span></button><div class="me-or">또는 내 이름 고르기</div>' : ''}<h2 style="margin:0 0 4px;">${meForced ? '👋 누구신가요?' : (browseMode ? '내 이름 고르기' : '이름 바꾸기')}</h2>
-    <div class="bb-sub" style="margin:0 0 8px;">${meForced ? ( '학생·선생님은 <b>내 이름</b>을 골라 주세요.<div style="margin-top:6px;padding:8px 10px;background:var(--ik11,#FFF8E6);border:1px solid var(--ik12,#F1DFAE);border-radius:10px;color:var(--ik13,#6B4E00);">이름을 누르면 <b>내 코드(숫자 4자리)</b>를 입력해야 해요.<br>코드는 김진경 선생님께 받으세요.</div><div style="margin-top:4px;">한 번 고르면 바꿀 수 없으니 꼭 확인해 주세요.</div>') : `지금: ${escapeHtml(cur || '선택 안 함')} · 다른 사람 이름을 고르면 바뀌어요`}</div>
+  box.innerHTML = `<h2 style="margin:0 0 8px;">${meForced ? '👋 누구신가요?' : (browseMode ? '내 이름 고르기' : '이름 바꾸기')}</h2>${meForced && !SET('noBrowse', false) ? '<button type="button" class="me-browse" onclick="startBrowse()">입장코드 없이 둘러보기</button>' : ''}
+    <div class="bb-sub" style="margin:0 0 8px;">${meForced ? '<div style="margin-top:4px;font-size:1.02rem;font-weight:800;color:#c2410c;">8자리 입장코드는 단톡공지에 적혀있어요.</div>' : `지금: ${escapeHtml(cur || '선택 안 함')} · 다른 사람 이름을 고르면 바뀌어요`}</div>
     <div class="me-list" id="me-list">
       ${people.length ? `${st.length ? `<div class="bb-group-label">🌱 학생</div><div class="bb-picker">${st.map(btn).join('')}</div>` : ''}${te.length ? `<div class="bb-group-label">🌳 선생님</div><div class="bb-picker">${te.map(btn).join('')}</div>` : ''}` : '<div class="empty">아직 등록된 사람이 없어요.</div>'}
     </div>
@@ -5566,7 +5567,7 @@ function meFailAdd(wrongMsg) {   // 틀렸을 때 호출: 횟수 올리고 안�
 }
 function meFailClear() { meFailSet({ n: 0, until: 0 }); }
 
-// ----- 이름 고르기 전 코드 확인: 새로 이름을 고를 때는 그 사람의 코드(4자리)를 입력해야 함 (관리모드는 생략) -----
+// ----- 이름 고르기 전 코드 확인: 새로 이름을 고를 때는 입장 코드(8자리)를 입력해야 함 (관리모드는 생략) -----
 let meGateKey = '', meGateCb = null, meGateInModal = false;
 function meGate(key, cb) {
   if (!key) return;
@@ -6298,7 +6299,7 @@ const IMG_fit_m_xl='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEB
 function evSizeCardHtml(e) {
   const closed = evClosed(e), my = evSizeMine(e), key = evMyKey();
   const tag = closed ? '마감' : (e.deadline ? evDateTxt(e.deadline) + ' 마감' : '');
-  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}<button type="button" class="sz-share" onclick="evSizeShare()" aria-label="링크 공유">🔗</button></div><div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>`;
+  const head = `<div class="hc-h"><span class="hc-ic ic-y">👕</span><span class="hc-t">${escapeHtml(e.title)}</span>${tag ? `<span class="ev-kind${closed ? '' : ' sz-dd'}">${tag}</span>` : ''}<button type="button" class="sz-share" onclick="evSizeShare()" aria-label="링크 공유">🔗</button></div><div class="sz-info">사역 4일간 <b>티셔츠 2장으로 월·수/화·목 번갈아 입어요.</b> <b>입은날 바로 손빨래</b>해서 말려주세요.</div>${canEdit ? evSizeSumHtml(e) : ''}`;
   const tees = `<div class="sz-tees"><figure><img src="${IMG_tee_a}" alt="A 차콜" loading="lazy"><figcaption>A 차콜</figcaption></figure><figure><img src="${IMG_tee_b}" alt="B 딥네이비" loading="lazy"><figcaption>B 딥네이비</figcaption></figure></div>`;
   const btns = `<div class="sz-lab">사이즈 선택하기 <span>(해당 사이즈 클릭, 선택 수정 가능)</span></div><div class="sz-grid">${TEE_ORDER.map(z => `<button type="button" class="sz-b${my === z ? ' on' : ''}" onclick="evSizeAsk('${e.id}','${z}')"${closed ? ' disabled' : ''}>${z}</button>`).join('')}</div>`;
   const state = my ? `<div class="sz-me">내 사이즈: <b>${my}</b> ✓${closed ? '' : ' <span>다른 사이즈를 누르면 바뀌어요</span>'}</div>` : (closed ? '<div class="hc-hint">마감됐어요. 사이즈를 고르지 않았어요.</div>' : (key ? '' : `<div class="ev-note">이름을 고르면 사이즈를 고를 수 있어요 <button type="button" class="ev-go" onclick="openMeModal()">내 이름 고르기</button></div>`));
@@ -6315,11 +6316,17 @@ function evSizeStats(e) {
   const nT = answered.filter(p => p.role === 'teacher').length;
   return { aud, by, answered, none, nT, nS: answered.length - nT };
 }
-const evSizeName = p => p.name + (p.role === 'teacher' ? '(교)' : '');
+const evSizeName = p => p.name;
 function evSizeAdminHtml(e) {
   const st = evSizeStats(e);
   const rows = TEE_ORDER.map(z => `<div class="ev-res"><b>${z}</b> ${st.by[z].length}명<br><span>${st.by[z].map(evSizeName).map(escapeHtml).join(', ') || '-'}</span></div>`).join('');
   return `<div class="ev-res sz-sum"><b>총 ${st.answered.length}명</b> · 학생 ${st.nS} · 교사 ${st.nT}<br><span>티셔츠 ${st.answered.length * 2}벌 (A 차콜 ${st.answered.length} + B 딥네이비 ${st.answered.length})</span></div>${rows}`;
+}
+function evSizeSumHtml(e) {
+  const st = evSizeStats(e);
+  const rows = TEE_ORDER.filter(z => st.by[z].length).map(z => `<div class="adm-r"><b>${z}</b> ${st.by[z].length}명 <span>${st.by[z].map(p => escapeHtml(evSizeName(p))).join(', ')}</span></div>`).join('');
+  const none = st.none.length ? `<div class="adm-r adm-n"><b>미응답</b> ${st.none.length}명 <span>${st.none.map(p => escapeHtml(evSizeName(p))).join(', ')}</span></div>` : '<div class="adm-r adm-n"><b>모두 응답했어요</b></div>';
+  return `<div class="adm-sum"><div class="adm-t">📊 응답 현황 <span>(관리모드에서만 보여요)</span></div><div class="adm-tot">총 <b>${st.answered.length}명</b> · 학생 ${st.nS} · 교사 ${st.nT} → 티셔츠 <b>${st.answered.length * 2}벌</b></div>${rows}${none}<div class="adm-bt"><button type="button" onclick="evSizeCopy('${e.id}')">명단 복사</button><button type="button" onclick="evSizeCsv('${e.id}')">엑셀로 내려받기</button></div></div>`;
 }
 function evSizeCopy(E) {
   const e = evFind(E); if (!e) return; const st = evSizeStats(e);
